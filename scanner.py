@@ -84,13 +84,41 @@ def build_email(items, failed, heading):
 
 
 def send(subject, html):
-    me, pw = os.environ["GMAIL_ADDRESS"], os.environ["GMAIL_APP_PASSWORD"]
+    me = os.environ.get("GMAIL_ADDRESS")
+    pw = os.environ.get("GMAIL_APP_PASSWORD")
+
+    if not me or not me.strip():
+        raise ValueError("GMAIL_ADDRESS is not set")
+    if not pw or not pw.strip():
+        raise ValueError("GMAIL_APP_PASSWORD is not set")
+
+    me = me.strip()
+    pw = pw.strip()
+
     msg = MIMEMultipart("alternative")
     msg["Subject"], msg["From"], msg["To"] = subject, me, me
     msg.attach(MIMEText(html, "html"))
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context()) as s:
-        s.login(me, pw)
-        s.send_message(msg)
+
+    context = ssl.create_default_context()
+    ssl_error = None
+    try:
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=30) as s:
+            s.login(me, pw)
+            s.send_message(msg)
+        return
+    except (smtplib.SMTPException, OSError, ssl.SSLError) as exc:
+        ssl_error = exc
+
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as s:
+            s.starttls(context=context)
+            s.login(me, pw)
+            s.send_message(msg)
+        return
+    except (smtplib.SMTPException, OSError, ssl.SSLError) as exc:
+        raise RuntimeError(
+            "Email delivery failed over SMTP_SSL port 465 and STARTTLS port 587"
+        ) from exc
 
 
 def main():
