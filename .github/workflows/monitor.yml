@@ -1,0 +1,5 @@
+scanner.py
+requirements.txt
+SETUP.md
+data/seen.json
+.github/workflows/monitor.yml
